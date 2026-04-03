@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <title>2次元多様体 探索クイズ</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+            color: #333;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            margin-top: 10px;
+            align-items: flex-start;
+        }
+
+        canvas {
+            background-color: #fff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border: 2px solid #333;
+            border-radius: 8px;
+            width: 400px;
+            height: 400px;
+            flex-shrink: 0;
+        }
+
+        .panel {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            width: 320px;
+        }
+
+        .panel h2 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        #timer-display {
+            font-size: 2rem;
+            font-weight: bold;
+            font-family: monospace;
+            text-align: center;
+            color: #0056b3;
+            margin-bottom: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        select,
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 15px;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+            transition: background 0.2s;
+            margin-bottom: 10px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background-color: #0056b3;
+        }
+
+        .btn-primary:hover {
+            background-color: #004494;
+        }
+
+        .btn-success {
+            background-color: #28a745;
+        }
+
+        .btn-success:hover {
+            background-color: #218838;
+        }
+
+        .btn-danger {
+            background-color: #dc3545;
+        }
+
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        #result-area {
+            display: none;
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #e9f7ef;
+            border: 1px solid #c3e6cb;
+            border-radius: 4px;
+        }
+
+        .stat {
+            margin-bottom: 4px;
+            font-size: 0.9rem;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .io-group {
+            display: flex;
+            gap: 5px;
+        }
+
+        .instructions {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 15px;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>2次元多様体 探索クイズ</h1>
+
+    <div class="container">
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <div class="panel">
+            <div id="timer-display">00:00.00</div>
+
+            <button id="start-btn" onclick="startGame()" class="btn-primary"
+                style="padding: 15px; font-size: 1.1rem;">ゲームスタート！</button>
+            <button id="giveup-btn" onclick="giveUp()" class="btn-danger" style="display: none;">諦める</button>
+
+            <div class="form-group" style="margin-top: 10px;">
+                <label for="guess-select">この多様体は何ですか？</label>
+                <select id="guess-select" disabled></select>
+            </div>
+            <button onclick="checkAnswer()" class="btn-success" id="answer-btn" disabled>回答する</button>
+
+            <div class="form-group" style="margin-top: 20px;">
+                <label for="n-input">正方形の数 (n: 1〜6)</label>
+                <div class="io-group">
+                    <input type="number" id="n-input" min="1" max="6" value="3">
+                    <button onclick="startNewGame()" class="btn-secondary" style="margin-bottom: 0;">新規生成</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>問題の共有 (エクスポート/インポート)</label>
+                <input type="text" id="io-text" placeholder="ここにデータ文字列が表示されます">
+                <div class="io-group" style="margin-top: 5px;">
+                    <button onclick="exportData()" class="btn-secondary">書き出し</button>
+                    <button onclick="importData()" class="btn-secondary">読み込み</button>
+                </div>
+            </div>
+
+            <div id="result-area">
+                <h3 id="result-title" style="margin-top: 0;">-</h3>
+                <div class="stat">正方形の数 (F): <span class="stat-value" id="val-f">-</span></div>
+                <div class="stat">頂点の数 (V): <span class="stat-value" id="val-v">-</span></div>
+                <div class="stat">辺の数 (E): <span class="stat-value" id="val-e">-</span></div>
+                <div class="stat">オイラー標数 (χ): <span class="stat-value" id="val-chi">-</span></div>
+                <div class="stat">向き付け可能: <span class="stat-value" id="val-orient">-</span></div>
+                <div class="stat">正解の多様体:<br><span class="stat-value" id="val-name"
+                        style="font-size: 1.1rem; display: inline-block; margin-top: 5px;">-</span></div>
+            </div>
+
+            <div class="instructions">
+                <strong>操作方法:</strong> WASD または 矢印キーで移動<br>
+                赤い点を動かして空間の繋がり方を推測してください。
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // トポロジー・アルゴリズム
+        // ==========================================
+        class UnionFind {
+            constructor(size) {
+                this.parent = Array.from({ length: size }, (_, i) => i);
+            }
+            find(i) {
+                if (this.parent[i] === i) return i;
+                this.parent[i] = this.find(this.parent[i]);
+                return this.parent[i];
+            }
+            union(i, j) {
+                let root_i = this.find(i);
+                let root_j = this.find(j);
+                if (root_i !== root_j) this.parent[root_i] = root_j;
+            }
+        }
+
+        function generateRandomGluing(n) {
+            while (true) {
+                let edges = Array.from({ length: 4 * n }, (_, i) => i);
+                for (let i = edges.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [edges[i], edges[j]] = [edges[j], edges[i]];
+                }
+
+                let pairs = [];
+                let adj = Array.from({ length: n }, () => []);
+
+                for (let i = 0; i < 4 * n; i += 2) {
+                    let e1 = edges[i], e2 = edges[i + 1];
+                    let ori = Math.random() < 0.5 ? 1 : -1;
+                    pairs.push([e1, e2, ori]);
+                    let s1 = Math.floor(e1 / 4), s2 = Math.floor(e2 / 4);
+                    adj[s1].push(s2);
+                    adj[s2].push(s1);
+                }
+
+                let visited = new Set([0]);
+                let queue = [0];
+                while (queue.length > 0) {
+                    let curr = queue.shift();
+                    for (let neighbor of adj[curr]) {
+                        if (!visited.has(neighbor)) {
+                            visited.add(neighbor);
+                            queue.push(neighbor);
+                        }
+                    }
+                }
+                if (visited.size === n) return pairs;
+            }
+        }
+
+        function identifyManifold(n, pairs) {
+            let uf = new UnionFind(4 * n);
+            const v_start = (e) => e;
+            const v_end = (e) => {
+                let s = Math.floor(e / 4);
+                let i = e % 4;
+                return 4 * s + (i + 1) % 4;
+            };
+
+            for (let [e1, e2, ori] of pairs) {
+                if (ori === 1) {
+                    uf.union(v_start(e1), v_end(e2));
+                    uf.union(v_end(e1), v_start(e2));
+                } else {
+                    uf.union(v_start(e1), v_start(e2));
+                    uf.union(v_end(e1), v_end(e2));
+                }
+            }
+
+            let roots = new Set();
+            for (let i = 0; i < 4 * n; i++) roots.add(uf.find(i));
+            let V = roots.size, E = 2 * n, F = n;
+            let chi = V - E + F;
+
+            let adj = Array.from({ length: n }, () => []);
+            for (let [e1, e2, ori] of pairs) {
+                let s1 = Math.floor(e1 / 4), s2 = Math.floor(e2 / 4);
+                adj[s1].push({ neighbor: s2, ori: ori });
+                adj[s2].push({ neighbor: s1, ori: ori });
+            }
+
+            let color = Array(n).fill(0);
+            let is_orientable = true;
+            color[0] = 1;
+            let queue = [0];
+
+            while (queue.length > 0) {
+                let curr = queue.shift();
+                for (let edge of adj[curr]) {
+                    let expected_color = color[curr] * edge.ori;
+                    if (color[edge.neighbor] === 0) {
+                        color[edge.neighbor] = expected_color;
+                        queue.push(edge.neighbor);
+                    } else if (color[edge.neighbor] !== expected_color) {
+                        is_orientable = false;
+                    }
+                }
+            }
+
+            let name = "";
+            if (is_orientable) {
+                let g = (2 - chi) / 2;
+                if (g === 0) name = "球面 (S²)";
+                else if (g === 1) name = "トーラス (T²)";
+                else name = `${g}個のトーラスの連結和`;
+            } else {
+                let k = 2 - chi;
+                if (k === 1) name = "実射影平面 (RP²)";
+                else if (k === 2) name = "クラインの壺 (Klein bottle)";
+                else name = `${k}個の実射影平面の連結和`;
+            }
+
+            return { V, E, F, chi, is_orientable, name };
+        }
+
+        // ==========================================
+        // ゲームロジック・UI制御
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+
+        let n_squares = 3;
+        let currentPairs = [];
+        let nextEdgeMap = {};
+        let squareColors = [];
+        let currentInfo = null;
+
+        // 状態管理: 'waiting', 'playing', 'finished'
+        let gameState = 'waiting';
+        let startTime = 0;
+
+        let player = { square: 0, x: W / 2, y: H / 2, vx: 0, vy: 0, radius: 8, speed: 1.5, friction: 0.85 };
+        let keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false };
+
+        window.addEventListener('keydown', e => { if (keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+        window.addEventListener('keyup', e => { if (keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+
+        function populateSelectOptions() {
+            const select = document.getElementById('guess-select');
+            select.innerHTML = '';
+            const options = [
+                "球面 (S²)", "トーラス (T²)", "2個のトーラスの連結和", "3個のトーラスの連結和",
+                "実射影平面 (RP²)", "クラインの壺 (Klein bottle)",
+                ...Array.from({ length: 5 }, (_, i) => `${i + 3}個の実射影平面の連結和`)
+            ];
+            options.forEach(opt => {
+                let el = document.createElement('option');
+                el.value = opt; el.textContent = opt;
+                select.appendChild(el);
+            });
+        }
+
+        function initWorld(n, providedPairs = null) {
+            n_squares = Math.max(1, Math.min(6, n));
+            document.getElementById('n-input').value = n_squares;
+
+            currentPairs = providedPairs ? providedPairs : generateRandomGluing(n_squares);
+            currentInfo = identifyManifold(n_squares, currentPairs);
+
+            nextEdgeMap = {};
+            for (let [e1, e2, ori] of currentPairs) {
+                nextEdgeMap[e1] = { edge: e2, ori: ori };
+                nextEdgeMap[e2] = { edge: e1, ori: ori };
+            }
+
+            squareColors = [];
+            for (let i = 0; i < n_squares; i++) {
+                let hue = (i * 360 / n_squares) % 360;
+                squareColors.push(`hsl(${hue}, 70%, 88%)`);
+            }
+
+            player.square = 0; player.x = W / 2; player.y = H / 2; player.vx = 0; player.vy = 0;
+
+            // UIを初期状態にリセット
+            gameState = 'waiting';
+            document.getElementById('result-area').style.display = 'none';
+            document.getElementById('start-btn').style.display = 'block';
+            document.getElementById('giveup-btn').style.display = 'none';
+            document.getElementById('guess-select').disabled = true;
+            document.getElementById('answer-btn').disabled = true;
+            document.getElementById('io-text').value = '';
+
+            // 結果パネルの色をデフォルトに戻す
+            document.getElementById('result-area').style.backgroundColor = '#e9f7ef';
+            document.getElementById('result-area').style.borderColor = '#c3e6cb';
+        }
+
+        function startGame() {
+            gameState = 'playing';
+            startTime = Date.now();
+            document.getElementById('start-btn').style.display = 'none';
+            document.getElementById('giveup-btn').style.display = 'block';
+            document.getElementById('guess-select').disabled = false;
+            document.getElementById('answer-btn').disabled = false;
+        }
+
+        function startNewGame() {
+            let n = parseInt(document.getElementById('n-input').value, 10);
+            initWorld(n);
+        }
+
+        function showResult(title, titleColor, bgColor, borderColor) {
+            document.getElementById('result-title').textContent = title;
+            document.getElementById('result-title').style.color = titleColor;
+
+            document.getElementById('val-f').textContent = currentInfo.F;
+            document.getElementById('val-v').textContent = currentInfo.V;
+            document.getElementById('val-e').textContent = currentInfo.E;
+            document.getElementById('val-chi').textContent = currentInfo.chi;
+            document.getElementById('val-orient').textContent = currentInfo.is_orientable ? "はい" : "いいえ";
+            document.getElementById('val-name').textContent = currentInfo.name;
+
+            let resultArea = document.getElementById('result-area');
+            resultArea.style.display = 'block';
+            resultArea.style.backgroundColor = bgColor;
+            resultArea.style.borderColor = borderColor;
+        }
+
+        function checkAnswer() {
+            if (gameState !== 'playing') return;
+            let guess = document.getElementById('guess-select').value;
+
+            if (guess === currentInfo.name) {
+                gameState = 'finished';
+                document.getElementById('answer-btn').disabled = true;
+                document.getElementById('guess-select').disabled = true;
+                document.getElementById('giveup-btn').style.display = 'none';
+
+                showResult("正解！", "#155724", "#e9f7ef", "#c3e6cb");
+            } else {
+                alert("不正解です！空間の繋がり方をもう少し探索してみましょう。");
+            }
+        }
+
+        function giveUp() {
+            if (gameState !== 'playing') return;
+            gameState = 'finished';
+            document.getElementById('answer-btn').disabled = true;
+            document.getElementById('guess-select').disabled = true;
+            document.getElementById('giveup-btn').style.display = 'none';
+
+            showResult("終了（正解の表示）", "#721c24", "#f8d7da", "#f5c6cb");
+        }
+
+        function exportData() {
+            const data = { n: n_squares, pairs: currentPairs };
+            const str = btoa(JSON.stringify(data));
+            document.getElementById('io-text').value = str;
+        }
+
+        function importData() {
+            try {
+                const str = document.getElementById('io-text').value.trim();
+                if (!str) return;
+                const data = JSON.parse(atob(str));
+                if (data.n && data.pairs) {
+                    initWorld(data.n, data.pairs);
+                    alert("問題データを読み込みました！「ゲームスタート！」を押して開始してください。");
+                }
+            } catch (e) {
+                alert("無効なデータ形式です。正しい文字列を入力してください。");
+            }
+        }
+
+        function doTransition(exit_d) {
+            let e1 = player.square * 4 + exit_d;
+            let mapping = nextEdgeMap[e1];
+            let e2 = mapping.edge, ori = mapping.ori;
+            let next_square = Math.floor(e2 / 4), enter_d = e2 % 4;
+
+            let p;
+            if (exit_d === 0) p = player.x / W;
+            else if (exit_d === 1) p = player.y / H;
+            else if (exit_d === 2) p = (W - player.x) / W;
+            else if (exit_d === 3) p = (H - player.y) / H;
+
+            let p2 = (ori === 1) ? (1 - p) : p;
+
+            let new_x, new_y;
+            if (enter_d === 0) { new_x = p2 * W; new_y = 0; }
+            else if (enter_d === 1) { new_x = W; new_y = p2 * H; }
+            else if (enter_d === 2) { new_x = (1 - p2) * W; new_y = H; }
+            else if (enter_d === 3) { new_x = 0; new_y = (1 - p2) * H; }
+
+            const vectors = [
+                { n: { x: 0, y: -1 }, t: { x: 1, y: 0 } }, { n: { x: 1, y: 0 }, t: { x: 0, y: 1 } },
+                { n: { x: 0, y: 1 }, t: { x: -1, y: 0 } }, { n: { x: -1, y: 0 }, t: { x: 0, y: -1 } }
+            ];
+            let n1 = vectors[exit_d].n, t1 = vectors[exit_d].t;
+            let n2 = vectors[enter_d].n, t2 = vectors[enter_d].t;
+
+            let vn = player.vx * n1.x + player.vy * n1.y;
+            let vt = player.vx * t1.x + player.vy * t1.y;
+            let new_vt = (ori === 1) ? -vt : vt;
+
+            player.vx = vn * (-n2.x) + new_vt * t2.x;
+            player.vy = vn * (-n2.y) + new_vt * t2.y;
+
+            let overshoot = Math.max(0.1, (exit_d === 0 ? -player.y : exit_d === 1 ? player.x - W : exit_d === 2 ? player.y - H : -player.x));
+            player.x = new_x + overshoot * (-n2.x);
+            player.y = new_y + overshoot * (-n2.y);
+            player.square = next_square;
+        }
+
+        function updateGame() {
+            // プレイ中でなければキー入力を受け付けず、動きを止める
+            if (gameState !== 'playing') {
+                player.vx = 0;
+                player.vy = 0;
+                return;
+            }
+
+            if (keys.w || keys.ArrowUp) player.vy -= player.speed;
+            if (keys.s || keys.ArrowDown) player.vy += player.speed;
+            if (keys.a || keys.ArrowLeft) player.vx -= player.speed;
+            if (keys.d || keys.ArrowRight) player.vx += player.speed;
+
+            player.vx *= player.friction; player.vy *= player.friction;
+            player.x += player.vx; player.y += player.vy;
+
+            if (player.y < 0) doTransition(0);
+            else if (player.x > W) doTransition(1);
+            else if (player.y > H) doTransition(2);
+            else if (player.x < 0) doTransition(3);
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, W, H);
+            ctx.fillStyle = squareColors[player.square];
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+            ctx.font = "bold 24px sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(`Square ${player.square}`, W - 15, 35);
+
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = "#ff2a2a"; ctx.fill();
+            ctx.strokeStyle = "#990000"; ctx.lineWidth = 2; ctx.stroke();
+
+            // 速度ベクトルの表示（プレイ中のみ）
+            if (gameState === 'playing') {
+                ctx.beginPath();
+                ctx.moveTo(player.x, player.y);
+                ctx.lineTo(player.x + player.vx * 3, player.y + player.vy * 3);
+                ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 2; ctx.stroke();
+            }
+        }
+
+        function updateTimer() {
+            if (gameState === 'waiting') {
+                document.getElementById('timer-display').textContent = '00:00.00';
+            } else if (gameState === 'playing') {
+                let diff = Date.now() - startTime;
+                let m = Math.floor(diff / 60000);
+                let s = Math.floor((diff % 60000) / 1000);
+                let ms = Math.floor((diff % 1000) / 10);
+                document.getElementById('timer-display').textContent =
+                    `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+            }
+            // finished状態のときは、停止時のタイムをそのまま保持します
+        }
+
+        function loop() {
+            updateGame();
+            drawGame();
+            updateTimer();
+            requestAnimationFrame(loop);
+        }
+
+        // 初期化
+        populateSelectOptions();
+        initWorld(3);
+        loop();
+    </script>
+
+</body>
+
+</html>
